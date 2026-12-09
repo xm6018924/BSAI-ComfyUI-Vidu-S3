@@ -78,8 +78,8 @@
         { "name": "reference_image", "type": "IMAGE", "link": null }
       ],
       "outputs": [
-        { "name": "video_path", "type": "STRING", "links": null, "slot_index": 0 },
-        { "name": "frames", "type": "IMAGE", "links": [4], "slot_index": 1 }
+        { "name": "video_path", "type": "STRING", "links": [4], "slot_index": 0 },
+        { "name": "frames", "type": "IMAGE", "links": null, "slot_index": 1 }
       ],
       "title": "Vidu S3 Avatar（1 秒试跑）",
       "properties": { "Node name for S&R": "BSAI_ViduS3_Avatar" },
@@ -92,26 +92,28 @@
     },
     {
       "id": 5,
-      "type": "PreviewImage",
+      "type": "BSAI_ViduS3_VideoOut",
       "pos": [980, 80],
-      "size": [420, 460],
+      "size": [460, 400],
       "flags": {},
       "order": 4,
       "mode": 0,
       "inputs": [
-        { "name": "images", "type": "IMAGE", "link": 4 }
+        { "name": "video_path", "type": "STRING", "link": 4 }
       ],
-      "outputs": [],
-      "title": "成片帧预览",
-      "properties": { "Node name for S&R": "PreviewImage" },
-      "widgets_values": []
+      "outputs": [
+        { "name": "video_path", "type": "STRING", "links": null, "slot_index": 0 }
+      ],
+      "title": "成片输出（视频 / 带音轨）",
+      "properties": { "Node name for S&R": "BSAI_ViduS3_VideoOut" },
+      "widgets_values": ["vidu_s3_final"]
     }
   ],
   "links": [
     [1, 1, 0, 4, 0, "VIDU_S3_ENGINE"],
     [2, 2, 0, 4, 1, "IMAGE"],
     [3, 3, 0, 4, 2, "AUDIO"],
-    [4, 4, 1, 5, 0, "IMAGE"]
+    [4, 4, 0, 5, 0, "STRING"]
   ],
   "groups": [],
   "config": {},

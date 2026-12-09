@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 import time
 from pathlib import Path
 
@@ -368,12 +369,74 @@ class BSAI_ViduS3_Editing:
         return (str(out), frames)
 
 
+class BSAI_ViduS3_VideoOut:
+    """把 Vidu S3 成片当成**视频**输出，而不是一格格预览帧。
+
+    Avatar 产出的 mp4 本身就带 AAC 音轨（口型驱动声），Editing 产出的 mp4 继承
+    源片音轨。所以这里不做任何重编码，只做两件事：
+
+    1. 确保文件落在 ``output/vidu_s3/``（ComfyUI 的静态目录，前端能取到）；
+    2. 按 ComfyUI 的 ``PreviewVideo`` 结构返回 UI，前端会用带播放条的 ``<video>``
+       渲染，声音直接能放。
+
+    `frames` 那条 IMAGE 输出仍然保留在 Avatar/Editing 节点上，想接 VideoHelperSuite
+    或逐帧处理随时可以接，但默认出口是能播的视频文件。
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "video_path": ("STRING", {"forceInput": True}),
+                "filename_prefix": ("STRING", {"default": "vidu_s3_final"}),
+            },
+        }
+
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("video_path",)
+    FUNCTION = "export"
+    CATEGORY = NODE_CATEGORY
+    OUTPUT_NODE = True
+
+    def export(self, video_path, filename_prefix="vidu_s3_final"):
+        src = Path(str(video_path).strip())
+        if not src.is_file():
+            raise FileNotFoundError(f"成片不存在：{src}")
+
+        target_dir = OUTPUT_ROOT
+        target_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            already = src.resolve().parent == target_dir.resolve()
+        except OSError:
+            already = False
+
+        if already:
+            final = src
+        else:
+            prefix = (filename_prefix or "vidu_s3_final").strip() or "vidu_s3_final"
+            final = target_dir / f"{prefix}_{time.strftime('%Y%m%d-%H%M%S')}{src.suffix or '.mp4'}"
+            shutil.copy2(src, final)
+            _log(f"成片归档 -> {final}")
+
+        size_mb = final.stat().st_size / 1024 / 1024
+        _log(f"输出视频（含音轨，{size_mb:.2f} MB）：{final.name}")
+
+        return {
+            "ui": {
+                "images": [{"filename": final.name, "subfolder": "vidu_s3", "type": "output"}],
+                "animated": (True,),
+            },
+            "result": (str(final),),
+        }
+
+
 NODE_CLASS_MAPPINGS = {
     "BSAI_ViduS3_Engine": BSAI_ViduS3_Engine,
     "BSAI_ViduS3_Probe": BSAI_ViduS3_Probe,
     "BSAI_ViduS3_PromptTimeline": BSAI_ViduS3_PromptTimeline,
     "BSAI_ViduS3_Avatar": BSAI_ViduS3_Avatar,
     "BSAI_ViduS3_Editing": BSAI_ViduS3_Editing,
+    "BSAI_ViduS3_VideoOut": BSAI_ViduS3_VideoOut,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -382,4 +445,5 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "BSAI_ViduS3_PromptTimeline": "BSAI Vidu S3 提示词时间轴",
     "BSAI_ViduS3_Avatar": "BSAI Vidu S3 Avatar (数字人)",
     "BSAI_ViduS3_Editing": "BSAI Vidu S3 Editing (视频改写)",
+    "BSAI_ViduS3_VideoOut": "BSAI Vidu S3 成片输出 (视频/带音轨)",
 }

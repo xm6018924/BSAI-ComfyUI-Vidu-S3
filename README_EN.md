@@ -42,8 +42,19 @@ All under the `BSAI/ViduS3` category.
 | `BSAI Vidu S3 Prompt Timeline` | `start-end \| description` lines → official timeline JSON |
 | `BSAI Vidu S3 Avatar` | Portrait + driving audio + timeline → lip-synced mp4 |
 | `BSAI Vidu S3 Editing` | Source video + structured prompt + up to 2 references → motion-preserving edit |
+| `BSAI Vidu S3 Video Out (video / with audio)` | Delivers the result as a **video**: archived under `output/vidu_s3/` and shown in a player with a scrubber, sound included |
 
 Both inference nodes return `video_path` (written to `output/vidu_s3/`) and `frames` (feed any VideoHelperSuite / SaveImage node).
+
+### Why the output is a video, not a frame grid
+
+Earlier builds wired `frames` into `PreviewImage`, so you ended up staring at a grid of thumbnails — that is a *preview trick*, not the deliverable. The mp4 Vidu S3 produces already carries an AAC track (the driving speech sits in it), so the default sink is now `BSAI Vidu S3 Video Out`:
+
+- no re-encode, no audio dropped — the backend mp4 is simply placed in ComfyUI's static `output/vidu_s3/` directory;
+- it returns `{"images":[...], "animated": true}`, the same shape as the core `SaveVideo` node's `PreviewVideo`, so the frontend renders a `<video>` with a scrubber — open it and the lips match the sound;
+- the node also exposes `video_path` as a STRING output, so you can keep chaining video nodes.
+
+The `frames` IMAGE output stays — handy for per-frame grading, VHS, or building frame sequences — it is just no longer the default end of the graph.
 
 ## Install
 

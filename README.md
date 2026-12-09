@@ -43,7 +43,19 @@ ComfyUI 里原本那些 "Vidu" 节点（Q1–Q4 Preview）是**云端 API 节点
 | `BSAI Vidu S3 Avatar (数字人)` | 肖像 + 驱动音频 + 时间轴 → 口型同步数字人 mp4 |
 | `BSAI Vidu S3 Editing (视频改写)` | 源片 + 结构化提示词 + 最多 2 张参考 → 保持原运动的改写视频 |
 
+| `BSAI Vidu S3 成片输出 (视频/带音轨)` | 把成片当**视频**输出：归档到 `output/vidu_s3/`，前端用带播放条的播放器显示，声音直接能听 |
+
 两个推理节点都输出 `video_path`（落在 `output/vidu_s3/`）和 `frames`（可直接接 VideoHelperSuite / SaveImage 系列）。
+
+### 出口为什么是视频，不是帧网格
+
+早期版本把 `frames` 接到 `PreviewImage`，跑完看到的是一格格缩略图——那只是**预览手段**，不是产物。Vidu S3 的成片 mp4 本身带 AAC 音轨（口型驱动声就在里面），所以默认出口改成 `BSAI Vidu S3 成片输出`：
+
+- 不重编码、不丢音轨，只把后端产出的 mp4 摆进 ComfyUI 静态目录 `output/vidu_s3/`；
+- 返回 `{"images":[...], "animated": true}`（与核心 `SaveVideo` 的 `PreviewVideo` 同构），前端渲染成带播放条的 `<video>`，点开就是音画同步的成片；
+- 节点同时输出 `video_path` 字符串，想继续接视频处理节点照样能接。
+
+`frames` 那条 IMAGE 输出保留着——要逐帧调色、接 VHS、做帧序列再加工，随时能接，只是它不再是工作流的默认终点。
 
 ## 安装
 
