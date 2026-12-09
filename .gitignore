@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local machine config (absolute paths live here)
+vidu_s3_config.json
+
+# Runtime artifacts
+outputs/
+*.mp4
+*.webm
+*.gif
+*.log
+*.bsaidl/
+temp/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

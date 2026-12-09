@@ -1,0 +1,10 @@
+{
+  "backend": "wsl",
+  "engine_dir": "/opt/Vidu-S3",
+  "wsl_distro": "Ubuntu",
+  "ssh_host": "",
+  "ssh_port": 22,
+  "python": "python3",
+  "model_root": "",
+  "timeout": 7200
+}

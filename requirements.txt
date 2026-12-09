@@ -1,0 +1,9 @@
+# BSAI-ComfyUI-Vidu-S3 不需要额外 pip 依赖。
+#
+# 运行侧依赖（ComfyUI 自带，不要重复安装，本机是 torch 2.11 + cu130）：
+#   torch, numpy, Pillow, av
+#
+# 推理侧依赖不装在本机，装在目标 Linux 机器的 Vidu-S3 环境里：
+#   python 3.14, torch 2.11.0+cu130, CUDA Toolkit 13.0,
+#   SageAttention 2.2.0 / FlashAttention 2.8.3.post2（用官方 release 里的预编译 wheel）
+#   安装方式见官方仓库 README 的 "Install Vidu S3"
