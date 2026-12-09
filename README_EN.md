@@ -78,18 +78,69 @@ A directory only qualifies if it contains `avatar-mini/backbone/quantized/export
 
 Full inventory (every file, its role, and what breaks without it): **[MODELS.md](MODELS.md)**.
 
+Complete measured tree below (GiB; 66 files / 125,985,229,315 bytes on the reference machine):
+
 ```
-models/vidu_s3/
-├── avatar-mini/backbone/quantized/    26.3GB  avatar backbone (4 int8 shards)
-├── editing-mini/backbone/quantized/   17.4GB  editing backbone (3 int8 shards)
-├── refiner/avatar/quantized/          16.8GB  avatar refiner (3 shards)
-├── refiner/editing/quantized/          7.9GB  editing refiner (2 shards)
-├── local/text_encoder/                 38GB   T5Gemma-9B (encoder half only)
-├── local/video_vae/Wan2.2_VAE.pth     2.6GB   video VAE
-├── lightvae/decoder.safetensors       267MB   lightweight decoder
-├── audio_vae/                         499MB   audio VAE (Avatar only)
-└── local/wav2vec/                     360MB   audio features (Avatar only)
+models/vidu_s3/                                             117.33 GiB   (106.39 weights + 10.94 offload cache)
+├── avatar-mini/                                             24.49 GiB   + 1.79 cache
+│   └── backbone/quantized/
+│       ├── config.json                                          344 B
+│       ├── export_manifest.json                                 953 B   ← scan marker
+│       ├── model.safetensors.index.json                        74 KB
+│       ├── model-00001-of-00004.safetensors                  7.41 GiB
+│       ├── model-00002-of-00004.safetensors                  7.41 GiB
+│       ├── model-00003-of-00004.safetensors                  7.38 GiB
+│       ├── model-00004-of-00004.safetensors                  2.30 GiB
+│       └── model-00004-….safetensors.bsaidl/                 1.79 GiB   ← block-offload cache, safe to delete
+├── editing-mini/                                            16.78 GiB
+│   ├── model_index.json                                        535 B
+│   └── backbone/quantized/
+│       ├── config.json                                         220 B
+│       ├── export_manifest.json                                366 B
+│       ├── model.safetensors.index.json                        46 KB
+│       ├── model-00001-of-00003.safetensors                  7.41 GiB
+│       ├── model-00002-of-00003.safetensors                  7.39 GiB
+│       └── model-00003-of-00003.safetensors                  1.98 GiB
+├── refiner/
+│   ├── avatar/quantized/                                    15.60 GiB   + 9.15 cache
+│   │   ├── config.json / export_manifest.json
+│   │   ├── model.safetensors.index.json                        56 KB
+│   │   ├── model-00001-of-00003.safetensors                  7.37 GiB
+│   │   ├── model-00002-of-00003.safetensors                  7.33 GiB
+│   │   ├── model-00003-of-00003.safetensors                  0.90 GiB
+│   │   └── *.bsaidl/                                         9.15 GiB   ← block-offload cache, safe to delete
+│   └── editing/quantized/                                    7.89 GiB
+│       ├── config.json / export_manifest.json
+│       ├── model.safetensors.index.json                        31 KB
+│       ├── model-00001-of-00002.safetensors                  7.44 GiB
+│       └── model-00002-of-00002.safetensors                  0.45 GiB
+├── local/                                                   40.89 GiB
+│   ├── text_encoder/                                        37.91 GiB   T5Gemma-9B-9B-PrefixLM-IT
+│   │   ├── config.json / generation_config.json / chat_template.jinja
+│   │   ├── special_tokens_map.json / tokenizer_config.json
+│   │   ├── tokenizer.json                                     32.8 MB   ← scan marker
+│   │   ├── tokenizer.model                                    4.04 MB
+│   │   ├── model.safetensors.index.json                        107 KB
+│   │   └── model-00001..00009-of-00009.safetensors        9 shards, 37.91 GiB
+│   │                                                      (4.57 / 4.61 / 4.62 / 3.42 / 4.59 / 4.61 / 4.65 / 4.64 / 2.17)
+│   ├── video_vae/
+│   │   └── Wan2.2_VAE.pth                                    2.63 GiB   from Wan2.2-TI2V-5B
+│   └── wav2vec/                                              0.35 GiB
+│       ├── config.json / feature_extractor_config.json / preprocessor_config.json
+│       └── model.safetensors                                  360 MB
+├── lightvae/
+│   ├── decoder.safetensors                                   0.26 GiB
+│   └── config.json / NOTICE / README.md / LICENSE.Wan-Apache-2.0
+└── audio_vae/                                                0.49 GiB
+    ├── model.safetensors                                      498 MB
+    └── config.json / NOTICE / README.md / LICENSE / LICENSE.DAC-MIT
 ```
+
+Minimal subsets:
+
+- **Avatar only**: `avatar-mini` + `refiner/avatar` + `local` (text_encoder / video_vae / wav2vec) + `audio_vae` + `lightvae` — skip `editing-mini` (saves 16.78 GiB).
+- **Editing only**: `editing-mini` + `refiner/editing` + `local/text_encoder` + `local/video_vae` + `lightvae` — skip `audio_vae` and `local/wav2vec` (saves 0.84 GiB; the engine's `check()` does not validate them for editing).
+- **Both**: all 117.33 GiB. To slim down, delete every `*.bsaidl/` directory (saves 10.94 GiB; rebuilt on next run).
 
 ## Backends
 
