@@ -183,6 +183,25 @@ models/vidu_s3/                                             117.33 GiB   （真�
 
 现成工作流：`workflows/editing_multimodal.json`（引擎 + 两张 LoadImage + Editing + Preview）。
 
+### 电影光影七档
+
+Editing 节点的 `lighting_look` 是最后一项下拉（老工作流不填也能照旧跑）。命中某一档后，节点不再用你手写的提示词，而是直接喂该档的**完整六段式 caption**，只改光照、不改身份/动作/机位/场景：
+
+| 档位 | 主光 | 色温 | 适合 |
+| --- | --- | --- | --- |
+| 黄金时刻逆光金边 | 右后方低角度硬光 | 3500 K | 情绪向、逆光轮廓 |
+| 窗边柔光 | 左侧大面积柔光 | 5600 K | 人像、自然写实 |
+| 冷调月夜 | 左上高位冷光 | 8000 K | 夜戏、悬疑 |
+| 霓虹双色 | 左右洋红/青对打 | 洋红+青 | 赛博、潮流 |
+| 烛光暖调 | 下方单一实用光 | 1900 K | 亲密、室内特写 |
+| 顶光硬影 | 正上方单灯 | 5000 K | 暗黑、罪案 |
+| 高调棚拍白 | 正面柔光 + 双侧补光 | 5600 K | 商业、带货 |
+
+- 光影档是**纯打光指令**，不能和两张参考图同跑：同时挂图会直接报错退出，避免"打光 caption + 换装参考图"互相打架。
+- Studio 的实时编辑面板里有同一批档位芯片，编辑进行中点一下就在下一块生效，不重开连接、不中断画面。
+- 现成工作流：`workflows/BSAI-ViduS3-电影光影单档.json`、`workflows/BSAI-ViduS3-电影光影七连对比.json`（七档各一条成片，同一条 `vidu_edit_source.mp4`）。
+- 拼对比条：`python Vidu-S3/scripts/lighting_reel.py --source <原片> --clips <成片目录>`（原片放第一格，七档按固定顺序排 4×2）。
+
 ### 实测耗时（RTX 5090 Laptop 24GB，gpu_blocks=24）
 
 | 素材 | 输入 | 输出 | 总耗时 | prepare | backbone | refiner+解码 |
@@ -193,6 +212,39 @@ models/vidu_s3/                                             117.33 GiB   （真�
 
 8 秒那发抽 0.5s / 4s / 7.5s 三帧核对：同一角色、同一沙滩、动作跟随源片，无跳脸、无背景漂移。
 **帧数 48 → 192，backbone 只从 150.9s 涨到 164.4s**——长片段走 KV cache 复用的分块推进，不是线性叠加，30 秒全量按此外推约 25～35 分钟。
+
+## 精度档与超长口播
+
+节点上的 `precision` 现在**不再只对 comfyui 后端生效**：选 `int4` 会把 `--backbone-gemm-backend w4a8` 透传给离线引擎，`bf16` 传 `bf16`，`quantized` 不传（由引擎自己按变体决定，pro 默认 W4A8、mini 默认 INT8）。`int6` 是 comfyui 单卡 mini 的内存内 MLP 压缩，走 wsl / ssh 时会直接报错拒绝，不做静默降级。
+
+**注意 w4a8 要 pro 权重才有收益**：本地 `models/vidu_s3` 只有 `avatar-mini` / `editing-mini` 时，选 int4 也只是把 int8 换成 w4a8 的算子路径，体积和显存不会变小。要真吃到 INT4 量化带来的一次性加载与显存优势，得补 pro backbone。
+
+长视频按 **24fps** 换算，帧数 = 24 × 秒 + 1，所以：
+
+| 时长 | 帧数 | 说明 |
+| --- | --- | --- |
+| 8s | 193 | README 实测过的量级（单卡 mini，约 7 分钟） |
+| 30s | 721 | 外推 25–35 分钟 |
+| 108.5s | 2605 | 对应官方演示的"108 秒 / 2605 帧"量级，单文件直出，不分段拼接 |
+
+`workflows/BSAI-ViduS3-超长口播-时间轴表演.json` 就是按 108.5s / 2605 帧建的：肖像 + 语音 + 内联三段提示词时间轴（0–36 / 36–72 / 72–108.5），Avatar 内部靠 KV cache 续推 + 分块 VAE 解码，全程一个任务、一个 mp4。
+
+命令行实测用 `Vidu-S3/scripts/run_longform_when_idle.ps1`：它会先盯 ComfyUI 队列和显存，等渲染结束且 GPU 空出来再跑（先 mini 108.5s，再 pro 5s 冒烟），日志写 `Vidu-S3/logs/longform_run.log`。**108.5s 在 24GB 卡上是长时间占卡任务**，建议先跑 8–15s 确认表演对再拉长。
+
+## Windows 本地后端（真·单卡直跑）
+
+`backend=local` 之前在 Windows 上跑不起来，两个卡点都已修：
+
+1. **torchrun 起不来**：本机 torch 编译时没带 libuv，而 elastic 的 c10d rendezvous 默认走 libuv，`USE_LIBUV=0` 这个环境变量也压不住。现在 `offline_inference.py` 在 win32 上**不走 torchrun**，直接按 `env://`（RANK/WORLD_SIZE/LOCAL_RANK/MASTER_ADDR/PORT）拉起 `engine.apps.validate_transformers`；多卡仍走 Linux/WSL 的 torchrun。
+2. **NCCL 不存在**：Windows 版 torch 没有 NCCL，`init_process_group("nccl")` 必挂。`validate_transformers.py` 改成 `nccl` 可用就用 nccl，否则退 `gloo`（单卡下 barrier / broadcast_object_list / all_gather_object 都正常）。
+
+入口：`Vidu-S3/scripts/run_avatar.py`（等价 `python -m engine.apps.offline_inference`，绕开该解释器 `-m` 找不到 cwd 的毛病）。
+
+## pro 变体不能单卡跑（硬约束）
+
+pro 是 MoE 骨干：Avatar 133B、Editing 125B，W4A8 量化后 **82.8 GB / 76.1 GB**。`moe_backbone.py` 是整模型 `self.to(device)`，**没有** mini 那套 `VIDU_S3_GPU_BLOCKS` 块级换入换出，所以 24GB 单卡必然 OOM。`vidu_s3_engine.run_offline` 现在会在启动前直接拦下来（提示改 `nproc=4` 走 TP4 或换 mini）；只做探测时设 `VIDU_S3_ALLOW_PRO_SINGLEGPU=1` 放行。
+
+结论：本机 24GB 单卡能跑的只有 **mini（INT8）**；pro（W4A8）需要 ≥4×24GB 或单卡 ≥96GB。
 
 ## 目录结构
 
@@ -214,6 +266,7 @@ models/vidu_s3/                                             117.33 GiB   （真�
 - Avatar 的参考图时间轴目前只支持"从 0s 生效的一张"，多段多图（官方最多 3 张 / 段）在 `references.json` 手写可用，节点 UI 待补。
 - 没做"自动抽首帧当主体参考"这个便利功能——实测那么干会把源片原背景一起拽回来，属于故意不做。
 - Editing Pro 变体未验证（只下了 Mini；Pro backbone 是 bf16 56 片的体量，24GB 不在考虑范围）。
+- **108.5s / 2605 帧没有实跑证据**：链路（分块 + KV cache + 流式解码）都在，但把 8s 的外推曲线拉长到 108s，24GB 上很可能 OOM 或耗时数小时，需要真跑一次才能给数。
 
 ## 路线图
 

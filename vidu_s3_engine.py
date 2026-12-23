@@ -46,7 +46,7 @@ DEFAULTS = {
     "timeout": 14400,
     "nproc": 1,
     "text_encoder_device": "cpu",
-    "gpu_blocks": 24,
+    "gpu_blocks": 16,
 }
 
 # 权重整树搬到 ComfyUI 模型库后，只需要保证 <ComfyUI>/models 下有下面任一名字的目录，
@@ -102,6 +102,27 @@ def to_backend_path(path: str, backend: str) -> str:
 
 _PATH_FLAGS = ("--image", "--audio", "--video", "--prompt-file", "--reference-timeline",
                "--reference-image", "--model-root", "--output")
+
+
+_GEMM_BACKEND = {"bf16": "bf16", "int4": "w4a8"}
+
+
+def gemm_backend_args(precision: str) -> list[str]:
+    """把节点的 precision 翻成引擎的 ``--backbone-gemm-backend``。
+
+    ``quantized`` 就是引擎默认（pro→w4a8 / mini→int8），不传参；
+    ``int6`` 只在 comfyui 后端做内存内 MLP 压缩，这条路没有对应实现，直接报错而不是静默降级。
+    """
+    value = (precision or "").strip().lower()
+    if value in ("", "quantized", "auto"):
+        return []
+    backend = _GEMM_BACKEND.get(value)
+    if backend is None:
+        raise ValueError(
+            f"precision={precision} 没有对应的引擎后端：int6 只在 comfyui 后端做内存内 MLP 压缩，"
+            "wsl/ssh/local 请用 quantized / int4 / bf16"
+        )
+    return ["--backbone-gemm-backend", backend]
 
 
 def translate_args(args: list[str], backend: str) -> list[str]:
@@ -323,6 +344,16 @@ def build_engine_cmd(engine: dict, task: str, args: list[str]) -> str:
     py = engine.get("python") or "python3"
     body = " ".join(shlex.quote(str(a)) for a in args)
 
+    # 2026-12-09 FIX: --output 若是绝对路径（run_offline 统一给绝对路径），
+    # mkdir 必须跟着它走；否则 cd 进 repo 后相对路径会多套一层 Vidu-S3/Vidu-S3。
+    mkdir_target = outdir
+    if "--output" in args:
+        _i = args.index("--output")
+        if _i + 1 < len(args):
+            _out_parent = os.path.dirname(str(args[_i + 1]))
+            if _out_parent:
+                mkdir_target = _out_parent
+
     # 单卡/多卡由 VIDU_S3_NPROC 决定（需先打 single_gpu/bsai_s3_single_patch.py）
     nproc = int(engine.get("nproc") or 4)
     env = [
@@ -340,7 +371,7 @@ def build_engine_cmd(engine: dict, task: str, args: list[str]) -> str:
 
     return (
         "; ".join(env) + "; "
-        f"mkdir -p {shlex.quote(outdir)} && cd {shlex.quote(root)} && "
+        f"mkdir -p {shlex.quote(str(mkdir_target).replace(chr(92), '/'))} && cd {shlex.quote(root)} && "
         f"{shlex.quote(py)} -m engine.apps.offline_inference {task} {body}"
     )
 
@@ -355,6 +386,13 @@ def run_offline(engine: dict, task: str, args: list[str], job_name: str,
     backend = engine.get("backend", "wsl")
     _, outdir = _remote_paths(engine)
     remote_out = f"{outdir}/{job_name}.mp4"
+    # 2026-12-09 FIX: 引擎命令会 cd 进 repo，相对 --output 会写到 <repo>/<repo>/outputs。
+    # 统一转成绝对路径，回传和落盘才指向同一份文件。
+    if not os.path.isabs(remote_out):
+        remote_out = str((Path(os.getcwd()) / remote_out).resolve())
+    if backend == "wsl":
+        remote_out = to_backend_path(remote_out, backend)
+    remote_out = str(remote_out).replace("\\", "/")
     args = translate_args(list(args), backend)
     full_args = args + ["--output", remote_out]
 
@@ -363,6 +401,18 @@ def run_offline(engine: dict, task: str, args: list[str], job_name: str,
         if a == "--variant" and i + 1 < len(full_args):
             variant = full_args[i + 1]
 
+    # pro 是 MoE 骨干（133B/125B，W4A8 量化后 82.8/76.1 GB），
+    # moe_backbone 是整模型 self.to(device)，没有块级换入换出，单卡放不下。
+    if variant == "pro":
+        nproc = int(engine.get("nproc") or 4)
+        if nproc == 1 and not os.environ.get("VIDU_S3_ALLOW_PRO_SINGLEGPU"):
+            raise ValueError(
+                "pro 变体是 MoE 骨干，W4A8 量化后约 82.8GB（avatar）/76.1GB（editing），"
+                "引擎对 pro 是整模型上卡，没有块级离线换入，24GB 单卡必 OOM。"
+                "要么把引擎节点 nproc 改成 4 走 TP4（≥4×24GB），要么改用 mini；"
+                "只做探测时可设环境变量 VIDU_S3_ALLOW_PRO_SINGLEGPU=1 强行放行。"
+            )
+
     script = build_engine_cmd(engine, task, full_args)
     print(f"[ViduS3] backend={engine.get('backend')} task={task} variant={variant}")
     print(f"[ViduS3] cmd: {script}")
@@ -370,10 +420,20 @@ def run_offline(engine: dict, task: str, args: list[str], job_name: str,
     code, output = exec_shell(engine, script, stream=True, on_line=on_line)
     if code != 0:
         tail = "\n".join(output.splitlines()[-40:])
+        low = output.lower()
+        if "out of memory" in low or "outofmemory" in low:
+            hint = (
+                "显存不足：Mini backbone 全驻留是 24 块≈24.4GiB，24GB 卡必炸。"
+                "把引擎节点的 gpu_blocks 调到 12~16（块级换入换出，数值不变）后重跑，"
+                "并确认同时没有别的进程占卡。"
+            )
+        else:
+            hint = (
+                "常见原因：GPU 数量不足 4 张 / 权重未 hf auth login / T5Gemma 条款未接受 / "
+                "torch 与 cu130 不匹配。"
+            )
         raise RuntimeError(
-            f"Vidu S3 {task} 推理失败（exit={code}）。末尾日志：\n{tail}\n"
-            "常见原因：GPU 数量不足 4 张 / 权重未 hf auth login / T5Gemma 条款未接受 / "
-            "torch 与 cu130 不匹配。"
+            f"Vidu S3 {task} 推理失败（exit={code}）。末尾日志：\n{tail}\n{hint}"
         )
 
     return fetch_artifact(engine, remote_out, local_out)

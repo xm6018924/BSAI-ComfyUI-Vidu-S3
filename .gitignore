@@ -22,3 +22,9 @@ temp/
 .DS_Store
 Thumbs.db
 desktop.ini
+# BSAI: 本地备份/临时缓存（不入库）
+*.bak
+*.bak_*
+*.bak-*
+*.bak.*
+

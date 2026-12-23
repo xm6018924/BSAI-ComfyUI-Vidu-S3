@@ -1,0 +1,199 @@
+{
+  "last_node_id": 4,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "BSAI_ViduS3_Engine",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        420,
+        300
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "engine",
+          "type": "VIDU_S3_ENGINE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "title": "Vidu S3 引擎（ComfyUI 进程内 · 实时必选）",
+      "properties": {
+        "Node name for S&R": "BSAI_ViduS3_Engine"
+      },
+      "widgets_values": [
+        "comfyui",
+        "Vidu-S3",
+        "python/python.exe",
+        "Ubuntu",
+        "",
+        22,
+        "vidu_s3",
+        1,
+        "cpu",
+        14400,
+        24
+      ]
+    },
+    {
+      "id": 2,
+      "type": "BSAI_AssetLibraryInput",
+      "pos": [
+        40,
+        400
+      ],
+      "size": [
+        420,
+        660
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "asset_library",
+          "type": "ASSET_LIBRARY",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "title": "商品图 · 资产库（Images 里这 3 张就是参考图）",
+      "properties": {
+        "Node name for S&R": "BSAI_AssetLibraryInput"
+      },
+      "widgets_values": [
+        "[\"【屿僳】终版_00012__1.png\",\"bsai_product_2_handcream.png\",\"bsai_product_3_candle.png\"]",
+        "[]",
+        "[]"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "BSAI_ViduS3_Live",
+      "pos": [
+        520,
+        60
+      ],
+      "size": [
+        520,
+        430
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "engine",
+          "type": "VIDU_S3_ENGINE",
+          "link": 1
+        },
+        {
+          "name": "reference_images",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "asset_library",
+          "type": "ASSET_LIBRARY",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "session_url",
+          "type": "STRING",
+          "links": null,
+          "slot_index": 0
+        },
+        {
+          "name": "status",
+          "type": "STRING",
+          "links": null,
+          "slot_index": 1
+        }
+      ],
+      "title": "实时数字人 · 麦克风对话 / 带货（参考图走资产库）",
+      "properties": {
+        "Node name for S&R": "BSAI_ViduS3_Live"
+      },
+      "widgets_values": [
+        "mini",
+        "384",
+        42,
+        "fixed",
+        "auto",
+        "auto",
+        "quantized",
+        "直播带货。主播是 <Image1> 里这个人，全程正面看向镜头，中景不切镜头，语气亲切。\n开局：她双手举 <Image1> 保温杯轻敲杯身，讲 24 小时保温、单手开盖。\n听到“拿护手霜”就放下杯子，拿起 <Image2> 白色护手霜，挤在手背推开，讲质地不黏腻、几秒吸收。\n听到“放下，换蜡烛”就放下 <Image2>，拿起 <Image3> 香薰蜡烛点亮，讲大豆蜡、无烟、燃烧时长。\n动作要连贯自然，手部与商品贴合，商品始终清晰可辨。",
+        "127.0.0.1"
+      ]
+    },
+    {
+      "id": 4,
+      "type": "Note",
+      "pos": [
+        40,
+        -330
+      ],
+      "size": [
+        1000,
+        360
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "Note"
+      },
+      "title": "Vidu S3 · 08 实时数字人带货（资产库版 · 商品图直接拖进节点）",
+      "widgets_values": [
+        "提示词入口就在实时数字人节点上的多行“提示词”框（执行后自动填进面板的提示词框，面板里还能改）。需要从别的节点串话术时，右键该框选“转换成输入”，就会多出一个 STRING 端口。\n\n参考图走资产库：<Image1> = 【屿僳】终版_00012__1.png（主播本人），<Image2> = 护手霜，<Image3> = 香薰蜡烛。顺序就是资产库 Images 里的顺序，换序/换图会直接改变 <ImageN> 的指向。\n\n节点里已经写好这版带货话术：先举保温杯（<Image1>），听到“拿护手霜”拿起 <Image2> 展示，听到“放下，换蜡烛”放下 <Image2>、拿起 <Image3> 点亮展示。\n\n流程：执行队列 → 节点里出现“实时面板：http://…”一行 → 点开（或新窗口打开）→ 允许麦克风 → 用语音下指令，画面逐帧跟着声音走。\n\n参数：384 实时首选；512 更清晰但延迟上升；pro 更稳更吃显存。结束时面板点“结束会话”。"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      3,
+      0,
+      "VIDU_S3_ENGINE"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      2,
+      "ASSET_LIBRARY"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.9,
+      "offset": [
+        60,
+        380
+      ]
+    }
+  },
+  "version": 0.4
+}
