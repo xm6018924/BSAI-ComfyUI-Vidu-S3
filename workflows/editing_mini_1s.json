@@ -5,17 +5,32 @@
     {
       "id": 1,
       "type": "BSAI_ViduS3_Engine",
-      "pos": [40, 80],
-      "size": [420, 300],
+      "pos": [
+        40,
+        80
+      ],
+      "size": [
+        420,
+        300
+      ],
       "flags": {},
       "order": 0,
       "mode": 0,
       "inputs": [],
       "outputs": [
-        { "name": "engine", "type": "VIDU_S3_ENGINE", "links": [1], "slot_index": 0 }
+        {
+          "name": "engine",
+          "type": "VIDU_S3_ENGINE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
       ],
       "title": "Vidu S3 引擎（WSL 单卡）",
-      "properties": { "Node name for S&R": "BSAI_ViduS3_Engine" },
+      "properties": {
+        "Node name for S&R": "BSAI_ViduS3_Engine"
+      },
       "widgets_values": [
         "wsl",
         "/home/xm204/Vidu-S3",
@@ -33,27 +48,63 @@
     {
       "id": 2,
       "type": "BSAI_ViduS3_Editing",
-      "pos": [520, 80],
-      "size": [440, 340],
+      "pos": [
+        520,
+        80
+      ],
+      "size": [
+        440,
+        340
+      ],
       "flags": {},
       "order": 1,
       "mode": 0,
       "inputs": [
-        { "name": "engine", "type": "VIDU_S3_ENGINE", "link": 1 },
-        { "name": "source_frames", "type": "IMAGE", "link": null },
-        { "name": "reference_image_1", "type": "IMAGE", "link": null },
-        { "name": "reference_image_2", "type": "IMAGE", "link": null }
+        {
+          "name": "engine",
+          "type": "VIDU_S3_ENGINE",
+          "link": 1
+        },
+        {
+          "name": "source_frames",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "reference_image_1",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "reference_image_2",
+          "type": "IMAGE",
+          "link": null
+        }
       ],
       "outputs": [
-        { "name": "video_path", "type": "STRING", "links": [2], "slot_index": 0 },
-        { "name": "frames", "type": "IMAGE", "links": null, "slot_index": 1 }
+        {
+          "name": "video_path",
+          "type": "STRING",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "frames",
+          "type": "IMAGE",
+          "links": null,
+          "slot_index": 1
+        }
       ],
       "title": "Vidu S3 Editing（改写源片）",
-      "properties": { "Node name for S&R": "BSAI_ViduS3_Editing" },
+      "properties": {
+        "Node name for S&R": "BSAI_ViduS3_Editing"
+      },
       "widgets_values": [
         "把人物外套换成米色西装，背景换成午后阳光下的咖啡馆",
         "mini",
-        "C:\\BSAI\\ComfyUI-BSAI_pro_v44\\ComfyUI\\input\\vidu_edit_source.mp4",
+        "",
         25.0,
         0.0,
         "vidu_s3_editing"
@@ -62,30 +113,69 @@
     {
       "id": 3,
       "type": "BSAI_ViduS3_VideoOut",
-      "pos": [1000, 80],
-      "size": [460, 400],
+      "pos": [
+        1000,
+        80
+      ],
+      "size": [
+        460,
+        400
+      ],
       "flags": {},
       "order": 2,
       "mode": 0,
       "inputs": [
-        { "name": "video_path", "type": "STRING", "link": 2 }
+        {
+          "name": "video_path",
+          "type": "STRING",
+          "link": 2
+        }
       ],
       "outputs": [
-        { "name": "video_path", "type": "STRING", "links": null, "slot_index": 0 }
+        {
+          "name": "video_path",
+          "type": "STRING",
+          "links": null,
+          "slot_index": 0
+        }
       ],
       "title": "改写结果（视频）",
-      "properties": { "Node name for S&R": "BSAI_ViduS3_VideoOut" },
-      "widgets_values": ["vidu_s3_edit_final"]
+      "properties": {
+        "Node name for S&R": "BSAI_ViduS3_VideoOut"
+      },
+      "widgets_values": [
+        "vidu_s3_edit_final"
+      ]
     }
   ],
   "links": [
-    [1, 1, 0, 2, 0, "VIDU_S3_ENGINE"],
-    [2, 2, 0, 3, 0, "STRING"]
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "VIDU_S3_ENGINE"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "STRING"
+    ]
   ],
   "groups": [],
   "config": {},
   "extra": {
-    "ds": { "scale": 0.85, "offset": [40, 40] }
+    "ds": {
+      "scale": 0.85,
+      "offset": [
+        40,
+        40
+      ]
+    }
   },
   "version": 0.4
 }
